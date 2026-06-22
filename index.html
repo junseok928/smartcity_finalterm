@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>업무지구의 성공과 실패 — 판교 vs 청라 데이터 비교</title>
+<link rel="stylesheet" href="vendor/leaflet.css" />
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-text">
+        <h1>판교 <span class="vs">vs</span> 청라</h1>
+        <p>데이터로 진단하는 업무지구의 성공과 실패</p>
+      </div>
+    </div>
+    <nav class="toggle-group" id="regionToggle">
+      <button class="toggle-btn active" data-mode="compare">나란히 비교</button>
+      <button class="toggle-btn" data-mode="pangyo">판교만</button>
+      <button class="toggle-btn" data-mode="cheongna">청라만</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="map-section">
+    <p class="usage-hint">
+      <span class="usage-hint-badge">사용법</span>
+      지도의 레이어 체크박스로 구역계·토지이용·도로망·등시간권을 켜고 끌 수 있습니다.
+      필지를 클릭하면 아래 "선택한 필지" 영역에 상세 정보가 표시됩니다.
+      상단 우측의 <b>나란히 비교 / 판교만 / 청라만</b>으로 보기 방식을 바꿀 수 있습니다.
+    </p>
+    <div class="map-grid" id="mapGrid">
+      <div class="map-pane" id="paneA">
+        <div class="pane-label"><span class="dot dot-pangyo"></span>판교테크노밸리 <span class="pane-sub">660,419㎡ · 업무시설 클러스터(중심상업 제외)</span></div>
+        <div id="mapPangyo" class="map"></div>
+      </div>
+      <div class="map-pane" id="paneB">
+        <div class="pane-label"><span class="dot dot-cheongna"></span>청라국제업무지구 <span class="pane-sub">424,197㎡ · 국제업무단지+국제금융단지</span></div>
+        <div id="mapCheongna" class="map"></div>
+      </div>
+    </div>
+
+    <div class="map-controls">
+      <div class="control-block">
+        <span class="control-title">레이어</span>
+        <label class="chk"><input type="checkbox" id="layerZone" checked> 구역계 경계</label>
+        <label class="chk"><input type="checkbox" id="layerLanduse" checked> 토지이용(주용도)</label>
+        <label class="chk"><input type="checkbox" id="layerRoad"> 도로망</label>
+        <label class="chk"><input type="checkbox" id="layerIso"> 등시간권(도달 가능역)</label>
+      </div>
+      <div class="control-block" id="isoControl" style="display:none;">
+        <span class="control-title">등시간권 기준</span>
+        <input type="range" id="isoSlider" min="0" max="1" value="0" step="1">
+        <span id="isoLabel" class="iso-label">30분</span>
+      </div>
+    </div>
+    <p class="map-hint">필지를 클릭하면 주용도·면적 정보가 표시됩니다. 베이스맵: VWorld(국토교통부 국토지리정보원). "등시간권" 레이어를 켜면 기준역(판교역/청라국제도시역)에서 30분 또는 60분 안에 지하철로 도달 가능한 모든 역을 점으로 표시하고, 그 범위가 다 보이도록 지도가 자동으로 축소됩니다.</p>
+  </section>
+
+  <section class="info-panel" id="parcelInfo">
+    <h3>선택한 필지</h3>
+    <p class="placeholder">지도에서 필지를 클릭하면 여기에 주용도, 구역 정보가 표시됩니다.</p>
+  </section>
+
+  <section class="stats-section">
+    <div class="stats-header">
+      <h2>핵심 격차, 숫자로 보기</h2>
+      <p>같은 기준(구역계 면적가중, SGIS 2024 인구·2024 가구·2023 사업체조사)으로 비교한 결과입니다. 과제 분석 영역(토지이용·교통망·인구사회) 순서로 정리했습니다.</p>
+    </div>
+
+    <!-- ============ 3-1. 토지이용 ============ -->
+    <div class="section-divider">
+      <span class="section-num">3-1</span>
+      <span class="section-name">토지이용 <span class="section-name-en">Land Use</span></span>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">용도지역 구성비 — 분석가능 비율</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarLanduPangyo"></div></div><span class="kpi-val" id="kpiLanduPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarLanduCheongna"></div></div><span class="kpi-val" id="kpiLanduCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap kpi-gap-neutral" id="kpiGapLandu">구역계 면적 대비 폴리곤으로 분석 가능했던 면적 비율(도로/소형시설 등 제외)</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">토지이용 혼합도(LUM, 0~1)</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarLumPangyo"></div></div><span class="kpi-val" id="kpiLumPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarLumCheongna"></div></div><span class="kpi-val" id="kpiLumCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap kpi-gap-neutral">Shannon entropy 기반. 1에 가까우면 여러 용도가 균등하게 혼합</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">개발 실현 정도 — 평균 용적률</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarFarPangyo"></div></div><span class="kpi-val" id="kpiFarPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarFarCheongna"></div></div><span class="kpi-val" id="kpiFarCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap kpi-gap-neutral">건물이 있는 필지의 연면적÷대지면적(건축물대장×연속지적도 PNU 매칭)</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">개발 실현 정도 — 건물 보유 필지 비율</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarParcelPangyo"></div></div><span class="kpi-val" id="kpiParcelPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarParcelCheongna"></div></div><span class="kpi-val" id="kpiParcelCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap kpi-gap-neutral" id="kpiGapParcel">-</span>
+      </div>
+    </div>
+
+    <div class="chart-grid" style="margin-top:16px;">
+      <div class="chart-card">
+        <h3>용도지역 구성비 — 구역계 내부(VWorld 토지이용계획정보)</h3>
+        <div class="chart-canvas-wrap"><canvas id="landuseChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>건축물 주용도 구성비 — 연면적 기준(건축물대장×연속지적도 PNU 매칭)</h3>
+        <div class="chart-canvas-wrap"><canvas id="buildingUseChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ============ 3-2. 교통망 ============ -->
+    <div class="section-divider">
+      <span class="section-num">3-2</span>
+      <span class="section-name">교통망 <span class="section-name-en">Transport — 등시간권 분석</span></span>
+    </div>
+    <p class="map-hint" style="margin:0 2px 14px;">핵심역: 판교역(신분당선·경강선) vs 청라국제도시역(공항철도). subway_network.zip 다익스트라 계산, cutoff=2026-05-04(현재 운영중 노선만).</p>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">30분 등시간권 도달 종사자수</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarIsoPangyo"></div></div><span class="kpi-val" id="kpiIsoPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarIsoCheongna"></div></div><span class="kpi-val" id="kpiIsoCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap" id="kpiGapIso">-</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">보조지표 — 핵심역 1km 역세권 포함 비율</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarStaPangyo"></div></div><span class="kpi-val" id="kpiStaPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarStaCheongna"></div></div><span class="kpi-val" id="kpiStaCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap" id="kpiGapSta">-</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">보조지표 — 차도 도로망 밀도(km/km²)</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarRoadPangyo"></div></div><span class="kpi-val" id="kpiRoadPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarRoadCheongna"></div></div><span class="kpi-val" id="kpiRoadCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap kpi-gap-neutral" id="kpiGapRoad">-</span>
+      </div>
+    </div>
+
+    <div class="chart-grid" style="margin-top:16px;">
+      <div class="chart-card">
+        <h3>누적 접근성 곡선 — 시간대별 도달가능 종사자(0~90분)</h3>
+        <div class="chart-canvas-wrap"><canvas id="curveChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>핵심 거점까지 도달시간(분)</h3>
+        <div class="chart-canvas-wrap"><canvas id="destChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>등시간권 도달가능 인구·종사자(30분 / 60분)</h3>
+        <div class="chart-canvas-wrap"><canvas id="isoBarChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ============ 3-3. 인구사회 ============ -->
+    <div class="section-divider">
+      <span class="section-num">3-3</span>
+      <span class="section-name">인구사회 <span class="section-name-en">Socio-demographics</span></span>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">구역 내 종사자수</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarEmpPangyo"></div></div><span class="kpi-val" id="kpiEmpPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarEmpCheongna"></div></div><span class="kpi-val" id="kpiEmpCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap" id="kpiGapEmp">-</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">사업체수</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarBizPangyo"></div></div><span class="kpi-val" id="kpiBizPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarBizCheongna"></div></div><span class="kpi-val" id="kpiBizCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap" id="kpiGapBiz">-</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">가구수 (평균가구원수)</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarHhPangyo"></div></div><span class="kpi-val" id="kpiHhPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarHhCheongna"></div></div><span class="kpi-val" id="kpiHhCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap kpi-gap-neutral" id="kpiGapHh">SGIS 2024년 가구총괄, 집계구 면적교차 추정</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">직주비(종사자÷상주인구)</span>
+        <div class="kpi-bars">
+          <div class="kpi-row"><span class="kpi-tag pangyo">판교</span><div class="kpi-bar-track"><div class="kpi-bar pangyo" id="kpiBarJhPangyo"></div></div><span class="kpi-val" id="kpiJhPangyo">-</span></div>
+          <div class="kpi-row"><span class="kpi-tag cheongna">청라</span><div class="kpi-bar-track"><div class="kpi-bar cheongna" id="kpiBarJhCheongna"></div></div><span class="kpi-val" id="kpiJhCheongna">-</span></div>
+        </div>
+        <span class="kpi-gap kpi-gap-neutral">1보다 크면 거주자보다 근무자가 많은 업무특화형</span>
+      </div>
+    </div>
+    <p class="map-hint" style="margin-top:8px">※ "구역 내 종사자수/사업체수/가구수"는 구역계 폴리곤과 SGIS 집계구 면적교차로 추정한 수치이며, 표본 집계구가 작아 변동성이 있을 수 있습니다.</p>
+
+    <div class="chart-grid" style="margin-top:16px;">
+      <div class="chart-card">
+        <h3>업종(산업분류) 구성비 — 상위 업종 비교(10차 대분류, 사업체수 기준)</h3>
+        <div class="chart-canvas-wrap"><canvas id="industryChart"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <p>스마트시티 이론과 실제 기말과제 · 데이터 출처: SGIS(통계청), VWorld(국토교통부), OpenStreetMap(도로망), 제공 지하철 네트워크 데이터 · 분석기준일 2026-06-20</p>
+  </footer>
+</main>
+
+<script src="data_embedded.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
